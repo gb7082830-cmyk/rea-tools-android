@@ -1,0 +1,14 @@
+# Generated binary runtime artifacts (rebuilt via pack_runtime.py & build.sh)
+app/lib/
+app/assets/rea-runtime.tar.gz
+app/assets/runtime-arm64.tar.gz
+app/assets/cert.pem
+
+# Build outputs & signing keys
+build/
+*.apk
+*.idsig
+*.keystore
+*.jks
+*.bak
+.DS_Store
