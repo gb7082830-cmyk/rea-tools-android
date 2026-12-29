@@ -1,10 +1,10 @@
 # REA Tools Native Android (`com.rea.tools` v7.2.2)
 
-100% **pure native Android** APK (**zero WebView, zero Termux**) with a **PCAPdroid-inspired dark Material dashboard** (`#121212` canvas, `#1E1E1E` surfaces, `#26A69A` teal accent, top AppBar Start/Stop control, underlined tab strip, circular status orb, and live `LOG` console). Embeds the full **`rea-agents` v7.2.0** release from [`morluto/rea`](https://github.com/morluto/rea) via ARM64 **Node.js v26.15.1** (`lib/arm64-v8a/libnode_bin.so`), with all **288 MCP tools**, **231 CLI commands**, **6 prompts**, **27 offline docs/skills**, and **automatic device model & adaptive screen detection**.
+100% **pure native Android** APK (**zero WebView, zero Termux**) with a **dark Material dashboard** (`#121212` canvas, `#1E1E1E` surfaces, `#26A69A` teal accent, top AppBar Start/Stop control, underlined tab strip, circular status orb, and live `LOG` console). Embeds the full **`rea-agents` v7.2.0** release from [`morluto/rea`](https://github.com/morluto/rea) via ARM64 **Node.js v26.15.1** (`lib/arm64-v8a/libnode_bin.so`), with all **288 MCP tools**, **231 CLI commands**, **6 prompts**, **27 offline docs/skills**, and **automatic device model & adaptive screen detection**.
 
 ## Highlights
 
-- **PCAPdroid-Style Material Dashboard (zero WebView)**: Pure Android SDK Views (`MainActivity.java`, `UiKit.java`, `CatalogStore.java`, `TargetStore.java`, `BridgeClient.java`, `DeviceProfile.java`) with top AppBar `▶ START` / `■ STOP` button, live status pill, underlined 5-tab strip (`STATUS | TOOLS | TARGETS | LOG | CONFIG`), circular status orb, and 3-column telemetry bar.
+- **Dark Material Dashboard (zero WebView)**: Pure Android SDK Views (`MainActivity.java`, `UiKit.java`, `CatalogStore.java`, `TargetStore.java`, `BridgeClient.java`, `DeviceProfile.java`) with top AppBar `▶ START` / `■ STOP` button, live status pill, underlined 5-tab strip (`STATUS | TOOLS | TARGETS | LOG | CONFIG`), circular status orb, and 3-column telemetry bar.
 - **No Termux / No External Host Needed**:
   - `node` and its 10 shared libraries are patched strictly inside `.dynstr` with exact-length Android `PackageManager`-compatible names (`libnode_bin.so`, `libz_1.so`, `libcrypto_4.so`, `libssl_4.so`, `libicui18n_79.so`, `libicuuc_79.so`, `libicudata_79.so`, `libc++_shared.so`, `libsqlite3.so`, `libcares.so`, `libffi.so`) and bundled in `lib/arm64-v8a/` with `android:extractNativeLibs="true"` and `targetSdkVersion="31"`.
   - Runs natively from `ApplicationInfo.nativeLibraryDir` (Android 10–15 SELinux `W^X` compliant).
