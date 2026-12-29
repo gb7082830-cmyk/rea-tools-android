@@ -50,8 +50,8 @@ fi
 rm -rf "${BUILD_DIR}"
 mkdir -p "${BUILD_DIR}/gen" "${BUILD_DIR}/classes" "${BUILD_DIR}/dex" "${BUILD_DIR}/assets_stage"
 
-echo "[1/5] Staging native assets (catalog, plugin docs, cert.pem, rea-runtime.tar.gz)..."
-for f in catalog.json plugin-data.js cert.pem rea-runtime.tar.gz; do
+echo "[1/5] Staging native assets (catalog, cli-commands, plugin docs, cert.pem, rea-runtime.tar.gz)..."
+for f in catalog.json cli-commands.json plugin-data.js cert.pem rea-runtime.tar.gz; do
   if [[ ! -f "${APP_DIR}/assets/${f}" ]]; then
     echo "Missing ${APP_DIR}/assets/${f}. Run pack_runtime.py first." >&2
     exit 1

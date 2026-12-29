@@ -73,20 +73,26 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
     private JSONObject lastHealth = null;
     private boolean catalogLoaded = false;
 
-    // Persistent shell chrome
+    // Persistent shell chrome (PCAPdroid Material Dashboard)
     private TextView headerSubtitle;
     private TextView statusPill;
+    private Button appBarToggleBtn;
     private FrameLayout contentFrame;
     private final View[] tabPages = new View[5];
     private final TextView[] navButtons = new TextView[5];
+    private final View[] navIndicators = new View[5];
 
-    // Home dynamic refs
-    private TextView homeCountTv, homeBytesTv, homeOutputChip, homeCatalogChip;
+    // Status dashboard dynamic refs
+    private TextView statusOrbTv, statusOrbSubTv;
+    private TextView homeCountTv, homeBytesTv, homeTargetsCountTv, homeOutputChip, homeCatalogChip;
     private TextView deviceBadgeTv, deviceDetailsTv;
     private TextView rtStateChip, rtMessageTv, rtLogsTv, cliMetaTv, cliOutTv, liveOutTitle, liveOutTv;
     private ProgressBar rtProgress;
     private LinearLayout homeMetersBox, liveOutCard;
     private EditText cliArgsEt;
+
+    // Dedicated LOG tab ref
+    private TextView logTabConsoleTv;
 
     // Tools dynamic refs
     private LinearLayout familyChipsRow, toolsListContainer;
@@ -197,42 +203,79 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(UiKit.BG);
 
-        // Top header bar
+        // PCAPdroid-style Material AppBar (#1E1E1E) with Start/Stop action button
         LinearLayout header = UiKit.row(this);
-        header.setBackgroundColor(UiKit.SURFACE);
+        header.setBackgroundColor(UiKit.APP_BAR);
         int hp = UiKit.dp(this, 12);
-        header.setPadding(hp, hp, hp, hp);
+        header.setPadding(hp, UiKit.dp(this, 10), hp, UiKit.dp(this, 10));
 
         TextView logo = new TextView(this);
         logo.setText("R");
         logo.setTextColor(UiKit.ACCENT_DARK);
         logo.setTypeface(Typeface.DEFAULT_BOLD);
-        logo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        logo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         logo.setGravity(Gravity.CENTER);
-        logo.setBackground(UiKit.roundBg(UiKit.ACCENT, UiKit.ACCENT, 0, UiKit.dp(this, 10)));
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(UiKit.dp(this, 36), UiKit.dp(this, 36));
+        logo.setBackground(UiKit.circleBg(UiKit.ACCENT, UiKit.ACCENT, 0));
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(UiKit.dp(this, 34), UiKit.dp(this, 34));
         logoLp.rightMargin = UiKit.dp(this, 10);
         header.addView(logo, logoLp);
 
         LinearLayout titleCol = new LinearLayout(this);
         titleCol.setOrientation(LinearLayout.VERTICAL);
         titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView appTitle = UiKit.title(this, "REA Tools Native");
-        appTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * deviceProfile.fontScale);
+        TextView appTitle = UiKit.title(this, "REA Tools");
+        appTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * deviceProfile.fontScale);
         headerSubtitle = UiKit.body(this, deviceProfile.summaryLine(), UiKit.MUTED, 10.5f);
         titleCol.addView(appTitle);
         titleCol.addView(headerSubtitle);
         header.addView(titleCol);
 
-        statusPill = UiKit.chip(this, "Starting", UiKit.SURFACE_2, UiKit.WARN, UiKit.BORDER);
-        statusPill.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 5), UiKit.dp(this, 10), UiKit.dp(this, 5));
+        statusPill = UiKit.chip(this, "INIT", UiKit.WARN_DIM, UiKit.WARN, UiKit.WARN);
         statusPill.setOnClickListener(v -> pingHealthAsync(false));
         header.addView(statusPill);
+
+        appBarToggleBtn = UiKit.btn(this, "■ STOP", "danger");
+        appBarToggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        appBarToggleBtn.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 4), UiKit.dp(this, 10), UiKit.dp(this, 4));
+        appBarToggleBtn.setMinimumHeight(UiKit.dp(this, 30));
+        appBarToggleBtn.setMinHeight(UiKit.dp(this, 30));
+        appBarToggleBtn.setOnClickListener(v -> toggleRuntimeState());
+        header.addView(appBarToggleBtn);
         root.addView(header);
 
-        View topDivider = new View(this);
-        topDivider.setBackgroundColor(UiKit.BORDER);
-        root.addView(topDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiKit.dp(this, 1)));
+        // PCAPdroid-style Material Top Tab Strip with teal underline indicator
+        LinearLayout tabStrip = UiKit.row(this);
+        tabStrip.setBackgroundColor(UiKit.APP_BAR);
+        String[] tabTitles = {"STATUS", "TOOLS", "TARGETS", "LOG", "CONFIG"};
+        for (int i = 0; i < 5; i++) {
+            final int idx = i;
+            LinearLayout tabWrap = new LinearLayout(this);
+            tabWrap.setOrientation(LinearLayout.VERTICAL);
+            tabWrap.setGravity(Gravity.CENTER_HORIZONTAL);
+            tabWrap.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            tabWrap.setOnClickListener(v -> switchTab(idx));
+
+            TextView tv = new TextView(this);
+            tv.setText(tabTitles[i]);
+            tv.setGravity(Gravity.CENTER);
+            tv.setSingleLine(true);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * deviceProfile.fontScale);
+            tv.setTypeface(Typeface.DEFAULT_BOLD);
+            tv.setLetterSpacing(0.04f);
+            tv.setPadding(UiKit.dp(this, 2), UiKit.dp(this, 10), UiKit.dp(this, 2), UiKit.dp(this, 9));
+            tabWrap.addView(tv);
+
+            View indicator = new View(this);
+            indicator.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiKit.dp(this, 2.5f)));
+            indicator.setBackgroundColor(Color.TRANSPARENT);
+            tabWrap.addView(indicator);
+
+            navButtons[i] = tv;
+            navIndicators[i] = indicator;
+            tabStrip.addView(tabWrap);
+        }
+        root.addView(tabStrip);
+        root.addView(UiKit.divider(this));
 
         // Content container
         contentFrame = new FrameLayout(this);
@@ -240,37 +283,23 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         tabPages[0] = buildHomePage();
         tabPages[1] = buildToolsPage();
         tabPages[2] = buildUploadPage();
-        tabPages[3] = buildConfigPage();
-        tabPages[4] = buildDocsPage();
+        tabPages[3] = buildLogPage();
+        tabPages[4] = buildConfigAndDocsPage();
         for (View p : tabPages) {
             p.setVisibility(View.GONE);
             contentFrame.addView(p);
         }
         root.addView(contentFrame);
-
-        View botDivider = new View(this);
-        botDivider.setBackgroundColor(UiKit.BORDER);
-        root.addView(botDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiKit.dp(this, 1)));
-
-        // Bottom 5-tab navigation
-        LinearLayout nav = UiKit.row(this);
-        nav.setBackgroundColor(UiKit.SURFACE);
-        String[] labels = {"◈\nHome", "⊞\nTools", "↑\nUpload", "⚙\nConfig", "✎\nDocs"};
-        for (int i = 0; i < 5; i++) {
-            final int idx = i;
-            TextView tv = new TextView(this);
-            tv.setText(labels[i]);
-            tv.setGravity(Gravity.CENTER);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * deviceProfile.fontScale);
-            tv.setTypeface(Typeface.DEFAULT_BOLD);
-            tv.setPadding(UiKit.dp(this, 4), UiKit.dp(this, 8), UiKit.dp(this, 4), UiKit.dp(this, 8));
-            tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            tv.setOnClickListener(v -> switchTab(idx));
-            navButtons[i] = tv;
-            nav.addView(tv);
-        }
-        root.addView(nav);
         return root;
+    }
+
+    private void toggleRuntimeState() {
+        String st = runtimeManager.getState();
+        if ("running".equals(st) || "starting".equals(st) || "extracting".equals(st)) {
+            runtimeManager.stopBridge();
+        } else {
+            runtimeManager.startAsync(false);
+        }
     }
 
     private void switchTab(int idx) {
@@ -278,10 +307,12 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         for (int i = 0; i < 5; i++) {
             tabPages[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
             navButtons[i].setTextColor(i == idx ? UiKit.ACCENT : UiKit.MUTED);
+            navIndicators[i].setBackgroundColor(i == idx ? UiKit.ACCENT : Color.TRANSPARENT);
         }
         if (idx == 0) refreshHome();
         else if (idx == 2) refreshTargetsList();
-        else if (idx == 3) refreshConfigOutputs();
+        else if (idx == 3) refreshLogTab();
+        else if (idx == 4) refreshConfigOutputs();
     }
 
     private ScrollView makeScrollPage(LinearLayout inner) {
@@ -341,12 +372,74 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         return c;
     }
 
-    // ==================== TAB 0: HOME ====================
+    // ==================== TAB 0: STATUS DASHBOARD (PCAPdroid-style) ====================
     private View buildHomePage() {
         LinearLayout page = new LinearLayout(this);
 
-        // Hero payload card
-        LinearLayout hero = UiKit.card(this, true);
+        // PCAPdroid-style centered circular Status / Start-Stop Orb
+        LinearLayout orbCard = UiKit.card(this, true);
+        orbCard.setGravity(Gravity.CENTER_HORIZONTAL);
+        statusOrbTv = new TextView(this);
+        statusOrbTv.setText("INIT");
+        statusOrbTv.setTextColor(UiKit.WARN);
+        statusOrbTv.setTypeface(Typeface.DEFAULT_BOLD);
+        statusOrbTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f * deviceProfile.fontScale);
+        statusOrbTv.setGravity(Gravity.CENTER);
+        statusOrbTv.setBackground(UiKit.circleBg(UiKit.WARN_DIM, UiKit.WARN, UiKit.dp(this, 3)));
+        int orbSize = UiKit.dp(this, deviceProfile.smallestWidthDp >= 600 ? 132 : 112);
+        LinearLayout.LayoutParams orbLp = new LinearLayout.LayoutParams(orbSize, orbSize);
+        orbLp.bottomMargin = UiKit.dp(this, 8);
+        statusOrbTv.setOnClickListener(v -> toggleRuntimeState());
+        orbCard.addView(statusOrbTv, orbLp);
+
+        statusOrbSubTv = UiKit.body(this, "Tap orb or AppBar button to start / stop native engine", UiKit.MUTED, 11.5f);
+        statusOrbSubTv.setGravity(Gravity.CENTER);
+        orbCard.addView(statusOrbSubTv);
+
+        // 3-column live PCAPdroid-style telemetry bar
+        LinearLayout statsRow = UiKit.row(this);
+        statsRow.setPadding(0, UiKit.dp(this, 10), 0, 0);
+        homeTargetsCountTv = new TextView(this);
+        homeTargetsCountTv.setText("0");
+        homeTargetsCountTv.setTextColor(UiKit.TEXT);
+        homeTargetsCountTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+        homeTargetsCountTv.setTypeface(Typeface.DEFAULT_BOLD);
+        homeTargetsCountTv.setGravity(Gravity.CENTER);
+
+        LinearLayout sCol1 = new LinearLayout(this);
+        sCol1.setOrientation(LinearLayout.VERTICAL);
+        sCol1.setGravity(Gravity.CENTER_HORIZONTAL);
+        sCol1.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        sCol1.addView(UiKit.body(this, "ACTIVE SCOPE", UiKit.MUTED, 9.5f));
+        homeOutputChip = UiKit.chip(this, "output: off", UiKit.ACCENT_DIM, UiKit.ACCENT, UiKit.BORDER_ACCENT);
+        sCol1.addView(UiKit.spacer(this, 3));
+        sCol1.addView(homeOutputChip);
+
+        LinearLayout sCol2 = new LinearLayout(this);
+        sCol2.setOrientation(LinearLayout.VERTICAL);
+        sCol2.setGravity(Gravity.CENTER_HORIZONTAL);
+        sCol2.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        sCol2.addView(UiKit.body(this, "CATALOG", UiKit.MUTED, 9.5f));
+        homeCatalogChip = UiKit.chip(this, "catalog: full", UiKit.SURFACE_2, UiKit.TEXT_SOFT, UiKit.BORDER);
+        sCol2.addView(UiKit.spacer(this, 3));
+        sCol2.addView(homeCatalogChip);
+
+        LinearLayout sCol3 = new LinearLayout(this);
+        sCol3.setOrientation(LinearLayout.VERTICAL);
+        sCol3.setGravity(Gravity.CENTER_HORIZONTAL);
+        sCol3.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        sCol3.addView(UiKit.body(this, "TARGETS", UiKit.MUTED, 9.5f));
+        sCol3.addView(homeTargetsCountTv);
+
+        statsRow.addView(sCol1);
+        statsRow.addView(sCol2);
+        statsRow.addView(sCol3);
+        orbCard.addView(UiKit.divider(this));
+        orbCard.addView(statsRow);
+        page.addView(orbCard);
+
+        // Payload Budget Card
+        LinearLayout hero = UiKit.card(this, false);
         LinearLayout topRow = UiKit.row(this);
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
@@ -355,22 +448,12 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         homeCountTv = new TextView(this);
         homeCountTv.setText("— tools");
         homeCountTv.setTextColor(UiKit.TEXT);
-        homeCountTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        homeCountTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         homeCountTv.setTypeface(Typeface.DEFAULT_BOLD);
         left.addView(homeCountTv);
         homeBytesTv = UiKit.body(this, "— bytes tools/list", UiKit.MUTED, 12f);
         left.addView(homeBytesTv);
         topRow.addView(left);
-
-        LinearLayout badges = new LinearLayout(this);
-        badges.setOrientation(LinearLayout.VERTICAL);
-        badges.setGravity(Gravity.END);
-        homeOutputChip = UiKit.chip(this, "output: off", UiKit.ACCENT_DIM, UiKit.ACCENT, UiKit.BORDER_ACCENT);
-        homeCatalogChip = UiKit.chip(this, "catalog: full", UiKit.SURFACE_2, UiKit.TEXT_SOFT, UiKit.BORDER);
-        badges.addView(homeOutputChip);
-        badges.addView(UiKit.spacer(this, 5));
-        badges.addView(homeCatalogChip);
-        topRow.addView(badges);
         hero.addView(topRow);
 
         homeMetersBox = new LinearLayout(this);
@@ -644,6 +727,9 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         homeBytesTv.setText(UiKit.fmtBytes(estBytes) + " (" + String.format(Locale.US, "%,d", estBytes) + " B) · " + (live ? "live" : "estimated"));
         homeOutputChip.setText("output: " + outputProfile);
         homeCatalogChip.setText("catalog: " + catalogProfile);
+        if (homeTargetsCountTv != null && targetStore != null) {
+            homeTargetsCountTv.setText(String.valueOf(targetStore.listTargets().size()));
+        }
 
         homeMetersBox.removeAllViews();
         long maxB = Math.max(Math.max(catalog.allBytesCompact, catalog.allBytesOff), Math.max(1, estBytes));
@@ -673,15 +759,41 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         return box;
     }
 
-    // ==================== TAB 1: TOOLS ====================
+    // ==================== TAB 1: TOOLS & ALL 231 CLI COMMANDS ====================
+    private boolean showCliMode = false;
+    private Button btnModeMcp, btnModeCli;
+    private HorizontalScrollView familyChipsScroll;
+    private CheckBox cbSelectedOnly;
+
     private View buildToolsPage() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(UiKit.BG);
-        int p = UiKit.dp(this, 12);
+        int p = UiKit.dp(this, deviceProfile.contentPadDp);
         root.setPadding(p, p, p, 0);
 
-        EditText searchEt = UiKit.input(this, "Search 288 tools by name or description...", "", false);
+        LinearLayout modeRow = UiKit.row(this);
+        btnModeMcp = UiKit.btn(this, "MCP Tools (288)", showCliMode ? "secondary" : "primary");
+        btnModeMcp.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        btnModeCli = UiKit.btn(this, "CLI Commands (231)", showCliMode ? "primary" : "secondary");
+        btnModeCli.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        btnModeMcp.setOnClickListener(v -> {
+            showCliMode = false;
+            updateToolsModeButtons();
+            renderFilteredTools();
+        });
+        btnModeCli.setOnClickListener(v -> {
+            showCliMode = true;
+            updateToolsModeButtons();
+            renderFilteredTools();
+        });
+        modeRow.addView(btnModeMcp);
+        modeRow.addView(UiKit.hSpacer(this, 8));
+        modeRow.addView(btnModeCli);
+        root.addView(modeRow);
+        root.addView(UiKit.spacer(this, 8));
+
+        EditText searchEt = UiKit.input(this, "Search 288 MCP tools or 231 CLI commands...", toolSearch, false);
         searchEt.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
@@ -692,27 +804,28 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         });
         root.addView(searchEt);
 
-        HorizontalScrollView hsv = new HorizontalScrollView(this);
-        hsv.setHorizontalScrollBarEnabled(false);
+        familyChipsScroll = new HorizontalScrollView(this);
+        familyChipsScroll.setHorizontalScrollBarEnabled(false);
         familyChipsRow = UiKit.row(this);
-        hsv.addView(familyChipsRow);
+        familyChipsScroll.addView(familyChipsRow);
         LinearLayout.LayoutParams hsvLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hsvLp.topMargin = UiKit.dp(this, 8);
-        root.addView(hsv, hsvLp);
+        root.addView(familyChipsScroll, hsvLp);
 
         LinearLayout sumRow = UiKit.row(this);
         toolsCountTv = UiKit.body(this, "Loading...", UiKit.MUTED, 12f);
         toolsCountTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        CheckBox cbSel = new CheckBox(this);
-        cbSel.setText("Selected families only");
-        cbSel.setTextColor(UiKit.MUTED);
-        cbSel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        cbSel.setOnCheckedChangeListener((btn, checked) -> {
+        cbSelectedOnly = new CheckBox(this);
+        cbSelectedOnly.setText("Selected families only");
+        cbSelectedOnly.setTextColor(UiKit.MUTED);
+        cbSelectedOnly.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        cbSelectedOnly.setChecked(selectedOnly);
+        cbSelectedOnly.setOnCheckedChangeListener((btn, checked) -> {
             selectedOnly = checked;
             renderFilteredTools();
         });
         sumRow.addView(toolsCountTv);
-        sumRow.addView(cbSel);
+        sumRow.addView(cbSelectedOnly);
         root.addView(sumRow);
 
         ScrollView sv = new ScrollView(this);
@@ -722,7 +835,18 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         toolsListContainer.setPadding(0, UiKit.dp(this, 6), 0, UiKit.dp(this, 18));
         sv.addView(toolsListContainer);
         root.addView(sv);
+        updateToolsModeButtons();
         return root;
+    }
+
+    private void updateToolsModeButtons() {
+        if (btnModeMcp == null) return;
+        btnModeMcp.setTextColor(showCliMode ? UiKit.TEXT : UiKit.ACCENT_DARK);
+        btnModeMcp.setBackground(UiKit.roundBg(showCliMode ? UiKit.SURFACE_2 : UiKit.ACCENT, showCliMode ? UiKit.BORDER : UiKit.ACCENT, UiKit.dp(this, 1), UiKit.dp(this, 10)));
+        btnModeCli.setTextColor(showCliMode ? UiKit.ACCENT_DARK : UiKit.TEXT);
+        btnModeCli.setBackground(UiKit.roundBg(showCliMode ? UiKit.ACCENT : UiKit.SURFACE_2, showCliMode ? UiKit.ACCENT : UiKit.BORDER, UiKit.dp(this, 1), UiKit.dp(this, 10)));
+        if (familyChipsScroll != null) familyChipsScroll.setVisibility(showCliMode ? View.GONE : View.VISIBLE);
+        if (cbSelectedOnly != null) cbSelectedOnly.setVisibility(showCliMode ? View.GONE : View.VISIBLE);
     }
 
     private void rebuildToolsTabContent() {
@@ -731,6 +855,8 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         for (CatalogStore.Family f : catalog.families) {
             addFamilyFilterChip(f.id, f.id + " (" + f.count + ")");
         }
+        if (btnModeMcp != null) btnModeMcp.setText("MCP Tools (" + catalog.mcpToolCount + ")");
+        if (btnModeCli != null) btnModeCli.setText("CLI Commands (" + catalog.cliCommands.size() + ")");
         renderFilteredTools();
     }
 
@@ -751,6 +877,36 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
     private void renderFilteredTools() {
         toolsListContainer.removeAllViews();
         String[] terms = toolSearch.isEmpty() ? new String[0] : toolSearch.split("\\s+");
+        if (showCliMode) {
+            int shown = 0;
+            for (CatalogStore.CliCommand c : catalog.cliCommands) {
+                if (terms.length > 0) {
+                    String hay = (c.name + " " + c.description).toLowerCase(Locale.ROOT);
+                    boolean ok = true;
+                    for (String term : terms) if (!hay.contains(term)) { ok = false; break; }
+                    if (!ok) continue;
+                }
+                shown++;
+                LinearLayout card = UiKit.card(this, false);
+                TextView nm = new TextView(this);
+                nm.setText("rea " + c.name);
+                nm.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                nm.setTextColor(UiKit.ACCENT);
+                nm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+                card.addView(nm);
+                if (!c.description.isEmpty()) {
+                    TextView desc = UiKit.body(this, c.description, UiKit.MUTED, 11.5f);
+                    desc.setMaxLines(2);
+                    desc.setEllipsize(TextUtils.TruncateAt.END);
+                    card.addView(UiKit.spacer(this, 3));
+                    card.addView(desc);
+                }
+                card.setOnClickListener(v -> showCliCommandDialog(c));
+                toolsListContainer.addView(card);
+            }
+            toolsCountTv.setText(shown + " CLI command" + (shown == 1 ? "" : "s"));
+            return;
+        }
         int shown = 0;
         for (CatalogStore.Tool t : catalog.tools) {
             if (selectedOnly && !matchesSelectedFamily(t)) continue;
@@ -888,6 +1044,112 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
                 .setView(sv)
                 .setPositiveButton("Close", null)
                 .show();
+    }
+
+    private void showCliCommandDialog(CatalogStore.CliCommand cmd) {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setBackgroundColor(UiKit.SURFACE);
+        int p = UiKit.dp(this, 16);
+        body.setPadding(p, p, p, p);
+
+        TextView title = new TextView(this);
+        title.setText("rea " + cmd.name);
+        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        title.setTextColor(UiKit.ACCENT);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        body.addView(title);
+        if (!cmd.description.isEmpty()) {
+            body.addView(UiKit.spacer(this, 6));
+            body.addView(UiKit.body(this, cmd.description, UiKit.TEXT_SOFT, 12.5f));
+        }
+
+        body.addView(UiKit.spacer(this, 10));
+        body.addView(UiKit.title(this, "Arguments"));
+        EditText argsEt = UiKit.input(this, "Optional args / file path / flags", "", false);
+        body.addView(UiKit.spacer(this, 4));
+        body.addView(argsEt);
+
+        TextView outBox = UiKit.monoBox(this, "", 24);
+        outBox.setVisibility(View.GONE);
+
+        LinearLayout row1 = UiKit.row(this);
+        Button bRun = UiKit.btn(this, "Run Command", "primary");
+        bRun.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button bHelp = UiKit.btn(this, "Load --help", "secondary");
+        bHelp.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row1.addView(bRun);
+        row1.addView(UiKit.hSpacer(this, 8));
+        row1.addView(bHelp);
+
+        LinearLayout row2 = UiKit.row(this);
+        Button bPick = UiKit.btn(this, "Insert Uploaded File", "secondary");
+        bPick.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button bCopy = UiKit.btn(this, "Copy Cmd", "secondary");
+        bCopy.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row2.addView(bPick);
+        row2.addView(UiKit.hSpacer(this, 8));
+        row2.addView(bCopy);
+
+        body.addView(UiKit.spacer(this, 8));
+        body.addView(row1);
+        body.addView(UiKit.spacer(this, 6));
+        body.addView(row2);
+        body.addView(outBox);
+
+        bRun.setOnClickListener(v -> runCliIntoBox(cmd.name + " " + argsEt.getText().toString().trim(), outBox));
+        bHelp.setOnClickListener(v -> runCliIntoBox(cmd.name + " --help", outBox));
+        bCopy.setOnClickListener(v -> UiKit.copy(this, cmd.name, ("rea " + cmd.name + " " + argsEt.getText().toString().trim()).trim()));
+        bPick.setOnClickListener(v -> {
+            List<JSONObject> files = new ArrayList<>();
+            for (JSONObject t : targetStore.listTargets()) {
+                if (!"url".equals(t.optString("kind"))) files.add(t);
+            }
+            if (files.isEmpty()) {
+                toast("Upload a file in the Upload tab first");
+                return;
+            }
+            String[] names = new String[files.size()];
+            for (int i = 0; i < files.size(); i++) names[i] = files.get(i).optString("name");
+            new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("Insert Target Path")
+                    .setItems(names, (di, which) -> {
+                        String lp = files.get(which).optString("localPath");
+                        String cur = argsEt.getText().toString().trim();
+                        argsEt.setText((cur.isEmpty() ? "" : cur + " ") + "\"" + lp + "\"");
+                    })
+                    .show();
+        });
+
+        sv.addView(body);
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setView(sv)
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
+    private void runCliIntoBox(String rawCmd, TextView box) {
+        if (bridgeUrl.isEmpty()) {
+            box.setText("Embedded runtime is still starting. Wait a moment and retry.");
+            box.setVisibility(View.VISIBLE);
+            return;
+        }
+        List<String> args = parseCliArgs(rawCmd.trim());
+        box.setText("Running rea " + TextUtils.join(" ", args) + " ...");
+        box.setVisibility(View.VISIBLE);
+        executor.execute(() -> {
+            try {
+                JSONObject res = BridgeClient.runCli(bridgeUrl, args);
+                String out = res.optString("stdout", "");
+                String err = res.optString("stderr", "");
+                String txt = "[exit " + res.optInt("exitCode") + " · " + res.optLong("latency_ms") + " ms]\n"
+                        + (out + (err.isEmpty() ? "" : "\n--- stderr ---\n" + err)).trim();
+                runOnUiThread(() -> box.setText(txt));
+            } catch (Exception e) {
+                runOnUiThread(() -> box.setText("Error: " + e.getMessage()));
+            }
+        });
     }
 
     // ==================== TAB 2: UPLOAD ====================
@@ -1205,6 +1467,21 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
                 }
             });
 
+            body.addView(UiKit.spacer(this, 10));
+            body.addView(UiKit.title(this, "Run REA Analysis Directly"));
+            TextView analysisOut = UiKit.monoBox(this, "", 20);
+            analysisOut.setVisibility(View.GONE);
+            List<View> qBtns = new ArrayList<>();
+            for (String cmdName : new String[]{"inspect-artifact", "inspect-byte-entropy", "inspect-file-strings", "audit-release-exposure"}) {
+                Button qb = UiKit.btn(this, cmdName, "secondary");
+                qb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+                qb.setOnClickListener(v -> runCliIntoBox(cmdName + " \"" + lp + "\"", analysisOut));
+                qBtns.add(qb);
+            }
+            body.addView(UiKit.spacer(this, 6));
+            body.addView(makeAdaptiveGrid(qBtns));
+            body.addView(analysisOut);
+
             JSONObject arch = t.optJSONObject("archive");
             if (arch != null) {
                 body.addView(UiKit.spacer(this, 10));
@@ -1476,8 +1753,102 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
         genCmdTv.setText(cmd.toString());
     }
 
-    // ==================== TAB 4: DOCS & PROMPTS ====================
+    // ==================== TAB 3: LOG CONSOLE (PCAPdroid-style) ====================
+    private View buildLogPage() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(UiKit.BG);
+        int p = UiKit.dp(this, deviceProfile.contentPadDp);
+        root.setPadding(p, p, p, p);
+
+        LinearLayout hdr = UiKit.row(this);
+        TextView t = UiKit.title(this, "Native Runtime Log");
+        t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button bRef = UiKit.btn(this, "Refresh", "secondary");
+        Button bCopy = UiKit.btn(this, "Copy", "secondary");
+        Button bRe = UiKit.btn(this, "Re-import", "danger");
+        bRef.setOnClickListener(v -> refreshLogTab());
+        bCopy.setOnClickListener(v -> UiKit.copy(this, "REA Logs", runtimeManager.getLogs()));
+        bRe.setOnClickListener(v -> runtimeManager.startAsync(true));
+        hdr.addView(t);
+        hdr.addView(bRef);
+        hdr.addView(UiKit.hSpacer(this, 6));
+        hdr.addView(bCopy);
+        hdr.addView(UiKit.hSpacer(this, 6));
+        hdr.addView(bRe);
+        root.addView(hdr);
+        root.addView(UiKit.spacer(this, 8));
+
+        ScrollView sv = new ScrollView(this);
+        sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        sv.setBackground(UiKit.roundBg(Color.parseColor("#0A0A0A"), UiKit.BORDER, UiKit.dp(this, 1), UiKit.dp(this, 6)));
+        int cp = UiKit.dp(this, 10);
+        sv.setPadding(cp, cp, cp, cp);
+        logTabConsoleTv = new TextView(this);
+        logTabConsoleTv.setTextColor(Color.parseColor("#B2DFDB"));
+        logTabConsoleTv.setTypeface(Typeface.MONOSPACE);
+        logTabConsoleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        logTabConsoleTv.setTextIsSelectable(true);
+        logTabConsoleTv.setText("(waiting for runtime logs...)");
+        sv.addView(logTabConsoleTv);
+        root.addView(sv);
+        return root;
+    }
+
+    private void refreshLogTab() {
+        if (logTabConsoleTv != null && runtimeManager != null) {
+            String logs = runtimeManager.getLogs();
+            logTabConsoleTv.setText(logs.isEmpty() ? "(no logs yet)" : logs);
+        }
+    }
+
+    // ==================== TAB 4: CONFIG + DOCS & PROMPTS ====================
     private LinearLayout docsInner;
+
+    private View buildConfigAndDocsPage() {
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setBackgroundColor(UiKit.BG);
+
+        LinearLayout toggleRow = UiKit.row(this);
+        int tp = UiKit.dp(this, deviceProfile.contentPadDp);
+        toggleRow.setPadding(tp, tp, tp, 0);
+        Button bCfg = UiKit.btn(this, "Settings", "primary");
+        bCfg.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button bDocs = UiKit.btn(this, "Docs & Prompts", "secondary");
+        bDocs.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        toggleRow.addView(bCfg);
+        toggleRow.addView(UiKit.hSpacer(this, 8));
+        toggleRow.addView(bDocs);
+        outer.addView(toggleRow);
+
+        FrameLayout sub = new FrameLayout(this);
+        sub.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        View cfgView = buildConfigPage();
+        View docsView = buildDocsPage();
+        docsView.setVisibility(View.GONE);
+        sub.addView(cfgView);
+        sub.addView(docsView);
+        outer.addView(sub);
+
+        bCfg.setOnClickListener(v -> {
+            cfgView.setVisibility(View.VISIBLE);
+            docsView.setVisibility(View.GONE);
+            bCfg.setTextColor(UiKit.ACCENT_DARK);
+            bCfg.setBackground(UiKit.roundBg(UiKit.ACCENT, UiKit.ACCENT, UiKit.dp(this, 1), UiKit.dp(this, 6)));
+            bDocs.setTextColor(UiKit.TEXT);
+            bDocs.setBackground(UiKit.roundBg(UiKit.SURFACE_2, UiKit.BORDER, UiKit.dp(this, 1), UiKit.dp(this, 6)));
+        });
+        bDocs.setOnClickListener(v -> {
+            cfgView.setVisibility(View.GONE);
+            docsView.setVisibility(View.VISIBLE);
+            bDocs.setTextColor(UiKit.ACCENT_DARK);
+            bDocs.setBackground(UiKit.roundBg(UiKit.ACCENT, UiKit.ACCENT, UiKit.dp(this, 1), UiKit.dp(this, 6)));
+            bCfg.setTextColor(UiKit.TEXT);
+            bCfg.setBackground(UiKit.roundBg(UiKit.SURFACE_2, UiKit.BORDER, UiKit.dp(this, 1), UiKit.dp(this, 6)));
+        });
+        return outer;
+    }
 
     private View buildDocsPage() {
         docsInner = new LinearLayout(this);
@@ -1486,7 +1857,31 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
 
     private void rebuildDocsPage() {
         docsInner.removeAllViews();
-        LinearLayout ph = UiKit.card(this, true);
+        LinearLayout up = UiKit.card(this, true);
+        up.addView(UiKit.eyebrow(this, "Upstream Source"));
+        up.addView(UiKit.title(this, "morluto/rea (rea-agents v7.2.0)"));
+        up.addView(UiKit.body(this,
+                "All 288 MCP tools (19 families), 231 CLI commands, and 6 prompts are embedded natively via ARM64 libnode_bin.so (no Termux).\n"
+                        + "Note: Desktop-only external engines (Ghidra, IDA, Hopper, JADX, Kuna, desktop Chromium/Playwright) cannot run natively on Android ARM64; all pure-JS static, artifact, strings, entropy, layout, session, upload, URL, CLI, and MCP features are included.",
+                UiKit.TEXT_SOFT, 11.5f));
+        LinearLayout upr = UiKit.row(this);
+        Button bOpenUp = UiKit.btn(this, "Open morluto/rea", "primary");
+        bOpenUp.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bOpenUp.setOnClickListener(v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(catalog.upstreamUrl))); }
+            catch (Exception e) { toast("Cannot open browser"); }
+        });
+        Button bCopyUp = UiKit.btn(this, "Copy Git URL", "secondary");
+        bCopyUp.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bCopyUp.setOnClickListener(v -> UiKit.copy(this, "REA Repo", catalog.upstreamUrl + ".git"));
+        upr.addView(bOpenUp);
+        upr.addView(UiKit.hSpacer(this, 8));
+        upr.addView(bCopyUp);
+        up.addView(UiKit.spacer(this, 8));
+        up.addView(upr);
+        docsInner.addView(up);
+
+        LinearLayout ph = UiKit.card(this, false);
         ph.addView(UiKit.eyebrow(this, "Bundled Workflows"));
         ph.addView(UiKit.title(this, "MCP Prompts (" + catalog.prompts.size() + ")"));
         docsInner.addView(ph);
@@ -1554,26 +1949,79 @@ public class MainActivity extends Activity implements RuntimeManager.Listener {
     // ==================== RUNTIME & BRIDGE ACTIONS ====================
     @Override
     public void onStatus(String state, String message, int progress, String url) {
-        rtStateChip.setText(state);
+        rtStateChip.setText(state.toUpperCase(Locale.ROOT));
         if ("running".equals(state)) {
-            rtStateChip.setBackground(UiKit.roundBg(UiKit.OK_DIM, UiKit.OK, UiKit.dp(this, 1), UiKit.dp(this, 99)));
+            rtStateChip.setBackground(UiKit.roundBg(UiKit.OK_DIM, UiKit.OK, UiKit.dp(this, 1), UiKit.dp(this, 4)));
             rtStateChip.setTextColor(UiKit.OK);
-            statusPill.setText("Live");
-            statusPill.setBackground(UiKit.roundBg(UiKit.OK_DIM, UiKit.OK, UiKit.dp(this, 1), UiKit.dp(this, 99)));
+            statusPill.setText("ACTIVE");
+            statusPill.setBackground(UiKit.roundBg(UiKit.OK_DIM, UiKit.OK, UiKit.dp(this, 1), UiKit.dp(this, 4)));
             statusPill.setTextColor(UiKit.OK);
+            if (statusOrbTv != null) {
+                statusOrbTv.setText("ACTIVE");
+                statusOrbTv.setTextColor(UiKit.OK);
+                statusOrbTv.setBackground(UiKit.circleBg(UiKit.OK_DIM, UiKit.OK, UiKit.dp(this, 3)));
+            }
+            if (statusOrbSubTv != null) statusOrbSubTv.setText("Engine live · tap to stop");
+            if (appBarToggleBtn != null) {
+                appBarToggleBtn.setText("■ STOP");
+                appBarToggleBtn.setTextColor(UiKit.ERR);
+                appBarToggleBtn.setBackground(UiKit.roundBg(UiKit.ERR_DIM, UiKit.ERR, UiKit.dp(this, 1), UiKit.dp(this, 6)));
+            }
         } else if ("error".equals(state)) {
-            rtStateChip.setBackground(UiKit.roundBg(UiKit.ERR_DIM, UiKit.ERR, UiKit.dp(this, 1), UiKit.dp(this, 99)));
+            rtStateChip.setBackground(UiKit.roundBg(UiKit.ERR_DIM, UiKit.ERR, UiKit.dp(this, 1), UiKit.dp(this, 4)));
             rtStateChip.setTextColor(UiKit.ERR);
-            statusPill.setText("Error");
-            statusPill.setBackground(UiKit.roundBg(UiKit.ERR_DIM, UiKit.ERR, UiKit.dp(this, 1), UiKit.dp(this, 99)));
+            statusPill.setText("ERR");
+            statusPill.setBackground(UiKit.roundBg(UiKit.ERR_DIM, UiKit.ERR, UiKit.dp(this, 1), UiKit.dp(this, 4)));
             statusPill.setTextColor(UiKit.ERR);
+            if (statusOrbTv != null) {
+                statusOrbTv.setText("ERROR");
+                statusOrbTv.setTextColor(UiKit.ERR);
+                statusOrbTv.setBackground(UiKit.circleBg(UiKit.ERR_DIM, UiKit.ERR, UiKit.dp(this, 3)));
+            }
+            if (statusOrbSubTv != null) statusOrbSubTv.setText("Tap orb to retry starting engine");
+            if (appBarToggleBtn != null) {
+                appBarToggleBtn.setText("▶ START");
+                appBarToggleBtn.setTextColor(UiKit.ACCENT_DARK);
+                appBarToggleBtn.setBackground(UiKit.roundBg(UiKit.OK, UiKit.OK, UiKit.dp(this, 1), UiKit.dp(this, 6)));
+            }
+        } else if ("stopped".equals(state) || "idle".equals(state)) {
+            rtStateChip.setBackground(UiKit.roundBg(UiKit.SURFACE_2, UiKit.BORDER, UiKit.dp(this, 1), UiKit.dp(this, 4)));
+            rtStateChip.setTextColor(UiKit.MUTED);
+            statusPill.setText("READY");
+            statusPill.setBackground(UiKit.roundBg(UiKit.ACCENT_DIM, UiKit.ACCENT, UiKit.dp(this, 1), UiKit.dp(this, 4)));
+            statusPill.setTextColor(UiKit.ACCENT);
+            if (statusOrbTv != null) {
+                statusOrbTv.setText("READY");
+                statusOrbTv.setTextColor(UiKit.ACCENT);
+                statusOrbTv.setBackground(UiKit.circleBg(UiKit.ACCENT_DIM, UiKit.ACCENT, UiKit.dp(this, 3)));
+            }
+            if (statusOrbSubTv != null) statusOrbSubTv.setText("Tap orb or START to launch native REA engine");
+            if (appBarToggleBtn != null) {
+                appBarToggleBtn.setText("▶ START");
+                appBarToggleBtn.setTextColor(UiKit.ACCENT_DARK);
+                appBarToggleBtn.setBackground(UiKit.roundBg(UiKit.OK, UiKit.OK, UiKit.dp(this, 1), UiKit.dp(this, 6)));
+            }
         } else {
-            rtStateChip.setBackground(UiKit.roundBg(UiKit.ACCENT_DIM, UiKit.BORDER_ACCENT, UiKit.dp(this, 1), UiKit.dp(this, 99)));
-            rtStateChip.setTextColor(UiKit.ACCENT);
-            statusPill.setText(state);
+            rtStateChip.setBackground(UiKit.roundBg(UiKit.WARN_DIM, UiKit.WARN, UiKit.dp(this, 1), UiKit.dp(this, 4)));
+            rtStateChip.setTextColor(UiKit.WARN);
+            statusPill.setText(state.toUpperCase(Locale.ROOT));
+            statusPill.setBackground(UiKit.roundBg(UiKit.WARN_DIM, UiKit.WARN, UiKit.dp(this, 1), UiKit.dp(this, 4)));
+            statusPill.setTextColor(UiKit.WARN);
+            if (statusOrbTv != null) {
+                statusOrbTv.setText(progress > 0 && progress < 100 ? progress + "%" : "WAIT");
+                statusOrbTv.setTextColor(UiKit.WARN);
+                statusOrbTv.setBackground(UiKit.circleBg(UiKit.WARN_DIM, UiKit.WARN, UiKit.dp(this, 3)));
+            }
+            if (statusOrbSubTv != null) statusOrbSubTv.setText(message);
+            if (appBarToggleBtn != null) {
+                appBarToggleBtn.setText("■ STOP");
+                appBarToggleBtn.setTextColor(UiKit.ERR);
+                appBarToggleBtn.setBackground(UiKit.roundBg(UiKit.ERR_DIM, UiKit.ERR, UiKit.dp(this, 1), UiKit.dp(this, 6)));
+            }
         }
         rtMessageTv.setText(message);
         rtProgress.setProgress(Math.max(0, Math.min(100, progress)));
+        if (activeTab == 3) refreshLogTab();
         if ("running".equals(state) && url != null && !url.isEmpty()) {
             bridgeUrl = url;
             headerSubtitle.setText(deviceProfile.summaryLine() + " · " + url.replace("http://", ""));

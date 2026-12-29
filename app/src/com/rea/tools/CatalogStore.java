@@ -84,7 +84,18 @@ public class CatalogStore {
         }
     }
 
+    public static final class CliCommand {
+        public final String name;
+        public final String description;
+
+        public CliCommand(String name, String description) {
+            this.name = name;
+            this.description = description;
+        }
+    }
+
     public String version = "7.2.0";
+    public String upstreamUrl = "https://github.com/morluto/rea";
     public int cliCommandCount = 231;
     public int mcpToolCount = 288;
     public int mcpPromptCount = 6;
@@ -93,6 +104,7 @@ public class CatalogStore {
     public final Set<String> hotTools = new HashSet<>();
     public final List<Family> families = new ArrayList<>();
     public final List<Tool> tools = new ArrayList<>();
+    public final List<CliCommand> cliCommands = new ArrayList<>();
     public final List<Prompt> prompts = new ArrayList<>();
     public final List<PluginDoc> pluginDocs = new ArrayList<>();
 
@@ -190,6 +202,21 @@ public class CatalogStore {
                     ));
                 }
             }
+        } catch (Exception ignored) {}
+
+        cliCommands.clear();
+        try {
+            String rawCli = readAsset(ctx, "cli-commands.json");
+            JSONObject cliRoot = new JSONObject(rawCli);
+            upstreamUrl = cliRoot.optString("upstream", upstreamUrl);
+            JSONArray cArr = cliRoot.optJSONArray("commands");
+            if (cArr != null) {
+                for (int i = 0; i < cArr.length(); i++) {
+                    JSONObject c = cArr.getJSONObject(i);
+                    cliCommands.add(new CliCommand(c.optString("name"), c.optString("description")));
+                }
+            }
+            if (!cliCommands.isEmpty()) cliCommandCount = cliCommands.size();
         } catch (Exception ignored) {}
     }
 
